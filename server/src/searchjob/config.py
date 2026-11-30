@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     ]
     # Filtro opcional por UF/estado (ex.: ["São Paulo", "SP"]). Vagas remotas sempre passam.
     preferred_states: list[str] = []
+    # Filtro opcional por cidade, no formato "Cidade - UF" (ex.: ["Recife - PE"]). Com cidades
+    # definidas, as fontes buscam em cada cidade + vagas remotas, em vez do Brasil todo.
+    preferred_cities: list[str] = []
     # Vagas com estes termos no título são descartadas na coleta.
     exclude_title_terms: list[str] = [
         "senior", "sênior", "sr", "pleno", "coordenador", "coordenadora", "gerente",

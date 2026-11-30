@@ -24,6 +24,14 @@ def clean_text(raw: str | None) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def split_city(entry: str) -> tuple[str, str | None]:
+    """``"Recife - PE"`` → ``("Recife", "PE")``; ``"Recife"`` → ``("Recife", None)``."""
+    city, sep, uf = entry.rpartition("-") if "-" in entry else (entry, "", "")
+    if sep and len(uf.strip()) == 2 and city.strip():
+        return city.strip(), uf.strip().upper()
+    return entry.strip(), None
+
+
 class Collector(Protocol):
     """Contrato de um coletor de vagas. Novas fontes só precisam implementar isso."""
 

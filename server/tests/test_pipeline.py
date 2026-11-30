@@ -29,6 +29,16 @@ def test_passes_location(make_job):
     assert passes_location(make_job(state="Bahia"), [])
 
 
+def test_passes_location_by_city(make_job):
+    cities = ["Recife - PE", "Paulista"]
+    assert passes_location(make_job(city="Recife", state="Pernambuco"), [], cities)
+    assert passes_location(make_job(city="paulista", state="PE"), [], cities)
+    assert not passes_location(make_job(city="Caruaru", state="Pernambuco"), [], cities)
+    assert not passes_location(make_job(city="São Paulo", state="São Paulo"), ["São Paulo"], cities)
+    assert passes_location(make_job(city="Curitiba", workplace_type="remote"), [], cities)
+    assert passes_location(make_job(city=None, state=None), [], cities)
+
+
 def test_collect_dedupes_filters_and_reports_errors(db, make_job, tmp_path):
     settings = Settings(
         data_dir=tmp_path,

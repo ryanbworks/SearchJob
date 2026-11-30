@@ -28,6 +28,7 @@ class Preferences(BaseModel):
 
     search_terms: list[Term] | None = Field(default=None, min_length=1, max_length=30)
     preferred_states: list[Term] | None = Field(default=None, max_length=27)
+    preferred_cities: list[Term] | None = Field(default=None, max_length=30)
     exclude_title_terms: list[Term] | None = Field(default=None, max_length=50)
     blocked_terms: list[Term] | None = Field(default=None, max_length=50)
     max_experience_years: int | None = Field(default=None, ge=0, le=20)

@@ -8,14 +8,14 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 import httpx
 
 from ..models import JobPosting
 from ..skills import extract_skills
-from .base import USER_AGENT, clean_text
+from .base import USER_AGENT, clean_text, split_city
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +51,7 @@ class GupyCollector:
         page_size: int = 50,
         max_pages: int = 4,
         delay_seconds: float = 1.0,
+        cities: Sequence[str] = (),
     ):
         self.client = client or httpx.Client(
             timeout=30, headers={"User-Agent": USER_AGENT, "Accept": "application/json"}
@@ -58,14 +59,33 @@ class GupyCollector:
         self.page_size = page_size
         self.max_pages = max_pages
         self.delay_seconds = delay_seconds
+        # A Gupy filtra só pelo nome da cidade: "Recife - PE" vira "Recife".
+        self.cities = [split_city(c)[0] for c in cities if c.strip()]
+
+    def _filters(self) -> list[dict[str, str]]:
+        """Sem cidades: Brasil todo. Com cidades: cada cidade + as vagas remotas."""
+        if not self.cities:
+            return [{}]
+        return [{"city": city} for city in self.cities] + [{"workplaceType": "remote"}]
 
     def fetch(self, term: str) -> Iterator[JobPosting]:
+        seen: set[str] = set()
+        for index, extra in enumerate(self._filters()):
+            if index and self.delay_seconds:
+                time.sleep(self.delay_seconds)
+            for job in self._fetch_pages(term, extra):
+                if job.external_id not in seen:
+                    seen.add(job.external_id)
+                    yield job
+
+    def _fetch_pages(self, term: str, extra: dict[str, str]) -> Iterator[JobPosting]:
         offset = 0
         for page in range(self.max_pages):
             if page and self.delay_seconds:
                 time.sleep(self.delay_seconds)
             resp = self.client.get(
-                API_URL, params={"jobName": term, "limit": self.page_size, "offset": offset}
+                API_URL,
+                params={"jobName": term, "limit": self.page_size, "offset": offset, **extra},
             )
             resp.raise_for_status()
             payload = resp.json()

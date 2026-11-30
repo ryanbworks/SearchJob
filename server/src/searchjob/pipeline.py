@@ -9,7 +9,8 @@ from typing import Any
 import httpx
 
 from .analyzer import analyze_pending
-from .collectors import Collector, GupyCollector
+from .collectors import Collector, GupyCollector, SolidesCollector
+from .collectors.base import split_city
 from .config import Settings
 from .db import Database
 from .filters import enrich, exclusion_reason
@@ -25,7 +26,13 @@ def build_collectors(settings: Settings) -> list[Collector]:
         GupyCollector(
             max_pages=settings.max_pages_per_term,
             delay_seconds=settings.request_delay_seconds,
-        )
+            cities=settings.preferred_cities,
+        ),
+        SolidesCollector(
+            max_pages=settings.max_pages_per_term,
+            delay_seconds=settings.request_delay_seconds,
+            cities=settings.preferred_cities,
+        ),
     ]
 
 
@@ -38,9 +45,20 @@ def build_llm(settings: Settings) -> LLMClient:
     )
 
 
-def passes_location(job: JobPosting, preferred_states: Sequence[str]) -> bool:
-    """Sem filtro, vaga remota ou sem estado informado: passa."""
-    if not preferred_states or job.is_remote or not job.state:
+def passes_location(
+    job: JobPosting, preferred_states: Sequence[str], preferred_cities: Sequence[str] = ()
+) -> bool:
+    """Vaga remota ou sem localização informada sempre passa.
+
+    Com cidades definidas, a vaga presencial/híbrida precisa ser numa delas; senão vale o
+    filtro por estado (vazio = Brasil todo).
+    """
+    if job.is_remote or (not job.city and not job.state):
+        return True
+    if preferred_cities:
+        wanted_cities = {normalize(split_city(c)[0]) for c in preferred_cities}
+        return bool(job.city) and normalize(job.city) in wanted_cities
+    if not preferred_states or not job.state:
         return True
     wanted = {normalize(s) for s in preferred_states}
     return normalize(job.state) in wanted
@@ -54,7 +72,7 @@ def new_stats() -> dict[str, Any]:
 def store_job(db: Database, settings: Settings, job: JobPosting, stats: dict[str, Any]) -> None:
     """Aplica localização, exclusões e enriquecimento e salva. Usado por todas as fontes."""
     stats["found"] += 1
-    if not passes_location(job, settings.preferred_states):
+    if not passes_location(job, settings.preferred_states, settings.preferred_cities):
         stats["filtered"] += 1
         return
     reason = exclusion_reason(job, settings.exclude_title_terms, settings.blocked_terms)

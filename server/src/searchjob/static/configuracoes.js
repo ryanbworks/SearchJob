@@ -4,7 +4,9 @@
 
   const { el, api, toast } = window.SJ;
   const $ = (id) => document.getElementById(id);
-  const TAG_FIELDS = ["search_terms", "preferred_states", "exclude_title_terms", "blocked_terms"];
+  const TAG_FIELDS = [
+    "search_terms", "preferred_states", "preferred_cities", "exclude_title_terms", "blocked_terms",
+  ];
   const NUMBER_FIELDS = ["max_pages_per_term", "max_experience_years", "collect_every_hours", "report_hour"];
   const TEXT_FIELDS = ["llm_base_url", "llm_model"];
   const state = { config: null, tags: {}, prefsDirty: false, profileSaved: "", profileDirty: false };
@@ -184,6 +186,7 @@
     const values = {
       search_terms: cfg.search.terms,
       preferred_states: cfg.search.preferred_states,
+      preferred_cities: cfg.search.preferred_cities,
       max_pages_per_term: cfg.search.max_pages_per_term,
       exclude_title_terms: cfg.filters.exclude_title_terms,
       blocked_terms: cfg.filters.blocked_terms,

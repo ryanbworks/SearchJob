@@ -57,3 +57,24 @@ def test_fetch_paginates_until_total():
     assert len(calls) == 2
     assert calls[0]["jobName"] == "suporte"
     assert [j.external_id for j in jobs] == ["0", "1", "2", "3"]
+
+
+def test_fetch_with_cities_queries_each_city_plus_remote_and_dedupes():
+    calls: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        calls.append(params)
+        # A mesma vaga (id 1) volta em duas buscas: deve aparecer uma vez só.
+        ids = {"Recife": [1, 2], "Paulista": [], None: [1, 3]}[params.get("city")]
+        items = [dict(SAMPLE, id=i) for i in ids]
+        return httpx.Response(200, json={"data": items, "pagination": {"total": len(items)}})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    collector = GupyCollector(client, delay_seconds=0, cities=["Recife", " Paulista ", ""])
+    jobs = list(collector.fetch("suporte"))
+
+    assert [c.get("city") for c in calls] == ["Recife", "Paulista", None]
+    assert calls[-1]["workplaceType"] == "remote"
+    assert all(c["jobName"] == "suporte" for c in calls)
+    assert [j.external_id for j in jobs] == ["1", "2", "3"]
