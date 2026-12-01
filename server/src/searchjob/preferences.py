@@ -27,6 +27,7 @@ class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search_terms: list[Term] | None = Field(default=None, min_length=1, max_length=30)
+    remote_only_terms: list[Term] | None = Field(default=None, max_length=30)
     preferred_states: list[Term] | None = Field(default=None, max_length=27)
     preferred_cities: list[Term] | None = Field(default=None, max_length=30)
     exclude_title_terms: list[Term] | None = Field(default=None, max_length=50)

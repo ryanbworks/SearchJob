@@ -62,15 +62,18 @@ class GupyCollector:
         # A Gupy filtra só pelo nome da cidade: "Recife - PE" vira "Recife".
         self.cities = [split_city(c)[0] for c in cities if c.strip()]
 
-    def _filters(self) -> list[dict[str, str]]:
-        """Sem cidades: Brasil todo. Com cidades: cada cidade + as vagas remotas."""
+    def _filters(self, remote_only: bool = False) -> list[dict[str, str]]:
+        """Só remoto, Brasil todo (sem cidades) ou cada cidade + as vagas remotas."""
+        remote = {"workplaceType": "remote"}
+        if remote_only:
+            return [remote]
         if not self.cities:
             return [{}]
-        return [{"city": city} for city in self.cities] + [{"workplaceType": "remote"}]
+        return [{"city": city} for city in self.cities] + [remote]
 
-    def fetch(self, term: str) -> Iterator[JobPosting]:
+    def fetch(self, term: str, *, remote_only: bool = False) -> Iterator[JobPosting]:
         seen: set[str] = set()
-        for index, extra in enumerate(self._filters()):
+        for index, extra in enumerate(self._filters(remote_only)):
             if index and self.delay_seconds:
                 time.sleep(self.delay_seconds)
             for job in self._fetch_pages(term, extra):

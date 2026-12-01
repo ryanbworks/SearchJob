@@ -78,3 +78,18 @@ def test_fetch_with_cities_queries_each_city_plus_remote_and_dedupes():
     assert calls[-1]["workplaceType"] == "remote"
     assert all(c["jobName"] == "suporte" for c in calls)
     assert [j.external_id for j in jobs] == ["1", "2", "3"]
+
+
+def test_fetch_remote_only_ignores_cities():
+    calls: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(request.url.params))
+        return httpx.Response(200, json={"data": [], "pagination": {"total": 0}})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    collector = GupyCollector(client, delay_seconds=0, cities=["Recife - PE"])
+    list(collector.fetch("call center", remote_only=True))
+
+    assert len(calls) == 1
+    assert calls[0]["workplaceType"] == "remote" and "city" not in calls[0]

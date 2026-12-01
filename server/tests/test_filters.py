@@ -78,7 +78,7 @@ class ListCollector:
     def __init__(self, jobs):
         self.jobs = jobs
 
-    def fetch(self, term):
+    def fetch(self, term, *, remote_only=False):
         yield from self.jobs
 
 

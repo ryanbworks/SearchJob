@@ -14,8 +14,10 @@ class FakeCollector:
     def __init__(self, jobs, fail_on=None):
         self.jobs = jobs
         self.fail_on = fail_on
+        self.calls: list[tuple[str, bool]] = []
 
-    def fetch(self, term):
+    def fetch(self, term, *, remote_only=False):
+        self.calls.append((term, remote_only))
         if term == self.fail_on:
             raise httpx.ConnectError("sem rede")
         yield from self.jobs
@@ -53,6 +55,25 @@ def test_collect_dedupes_filters_and_reports_errors(db, make_job, tmp_path):
     assert stats["filtered"] == 2
     assert len(stats["errors"]) == 1
     assert len(db.list_jobs()) == 1
+
+
+def test_collect_remote_only_terms_keep_only_remote_jobs(db, make_job, tmp_path):
+    settings = Settings(
+        data_dir=tmp_path,
+        search_terms=[],
+        remote_only_terms=["call center"],
+        preferred_cities=["Recife - PE"],
+    )
+    jobs = [
+        make_job("1", title="Atendente de Call Center", city="Recife", state="Pernambuco"),
+        make_job("2", title="Operador de Call Center", city=None, workplace_type="remote"),
+    ]
+    collector = FakeCollector(jobs)
+    stats = collect(db, settings, collectors=[collector])
+
+    assert collector.calls == [("call center", True)]
+    assert stats["filtered"] == 1  # presencial em Recife não serve para call center
+    assert [j["external_id"] for j in db.list_jobs()] == ["2"]
 
 
 def test_report_renders_jobs_and_escapes_html(db, make_job):

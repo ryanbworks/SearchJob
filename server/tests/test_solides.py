@@ -95,3 +95,22 @@ def test_fetch_paginates_until_total_pages():
     jobs = list(SolidesCollector(client, delay_seconds=0, max_pages=5).fetch("suporte"))
     assert calls == [1, 2]
     assert [j.external_id for j in jobs] == ["1", "2"]
+
+
+def test_remote_only_queries_only_remote_and_accepts_service_titles():
+    calls: list[dict] = []
+    items = [
+        dict(SAMPLE, id=1, title="Atendente de Call Center", jobType="remoto"),
+        dict(SAMPLE, id=2, title="Consultor de Vendas", jobType="remoto"),
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(request.url.params))
+        return httpx.Response(200, json={"data": items, "totalPages": 1})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    collector = SolidesCollector(client, delay_seconds=0, cities=["Recife - PE"])
+    jobs = list(collector.fetch("teleatendimento", remote_only=True))
+
+    assert len(calls) == 1 and calls[0]["jobsType"] == "remoto" and "locations" not in calls[0]
+    assert [j.title for j in jobs] == ["Atendente de Call Center"]

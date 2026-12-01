@@ -5,7 +5,8 @@
   const { el, api, toast } = window.SJ;
   const $ = (id) => document.getElementById(id);
   const TAG_FIELDS = [
-    "search_terms", "preferred_states", "preferred_cities", "exclude_title_terms", "blocked_terms",
+    "search_terms", "remote_only_terms", "preferred_states", "preferred_cities",
+    "exclude_title_terms", "blocked_terms",
   ];
   const NUMBER_FIELDS = ["max_pages_per_term", "max_experience_years", "collect_every_hours", "report_hour"];
   const TEXT_FIELDS = ["llm_base_url", "llm_model"];
@@ -185,6 +186,7 @@
   function fillPrefs(cfg) {
     const values = {
       search_terms: cfg.search.terms,
+      remote_only_terms: cfg.search.remote_only_terms,
       preferred_states: cfg.search.preferred_states,
       preferred_cities: cfg.search.preferred_cities,
       max_pages_per_term: cfg.search.max_pages_per_term,

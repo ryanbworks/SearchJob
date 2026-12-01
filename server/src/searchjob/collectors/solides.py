@@ -37,9 +37,16 @@ _IT_TITLE_RE = re.compile(
 )
 
 
-def is_relevant(title: str, term: str) -> bool:
+_SERVICE_TITLE_RE = re.compile(
+    r"\b(atendente|atendimento|teleatendimento|telemarketing|call ?center|contact ?center|"
+    r"central de relacionamento|relacionamento com (o )?cliente|sac|chat|receptivo|"
+    r"suporte|customer|cx|experiencia do cliente)\b"
+)
+
+
+def is_relevant(title: str, term: str, title_re: re.Pattern[str] = _IT_TITLE_RE) -> bool:
     norm_title = normalize(title)
-    return normalize(term) in norm_title or bool(_IT_TITLE_RE.search(norm_title))
+    return normalize(term) in norm_title or bool(title_re.search(norm_title))
 
 
 def _salary_line(salary: dict[str, Any] | None) -> str:
@@ -124,19 +131,24 @@ class SolidesCollector:
             else:
                 log.warning("Sólides: '%s' sem UF (use 'Cidade - UF'); cidade ignorada", entry)
 
-    def _filters(self) -> list[dict[str, str]]:
-        """Sem cidades: Brasil todo. Com cidades: cada cidade + as vagas remotas."""
+    def _filters(self, remote_only: bool = False) -> list[dict[str, str]]:
+        """Só remoto, Brasil todo (sem cidades) ou cada cidade + as vagas remotas."""
+        remote = {"jobsType": "remoto"}
+        if remote_only:
+            return [remote]
         if not self.locations:
             return [{}]
-        return [{"locations": loc} for loc in self.locations] + [{"jobsType": "remoto"}]
+        return [{"locations": loc} for loc in self.locations] + [remote]
 
-    def fetch(self, term: str) -> Iterator[JobPosting]:
+    def fetch(self, term: str, *, remote_only: bool = False) -> Iterator[JobPosting]:
         seen: set[str] = set()
-        for index, extra in enumerate(self._filters()):
+        # Termos "só home office" (ex.: call center) não são de TI: valem palavras de atendimento.
+        title_re = _SERVICE_TITLE_RE if remote_only else _IT_TITLE_RE
+        for index, extra in enumerate(self._filters(remote_only)):
             if index and self.delay_seconds:
                 time.sleep(self.delay_seconds)
             for job in self._fetch_pages(term, extra):
-                if job.external_id not in seen and is_relevant(job.title, term):
+                if job.external_id not in seen and is_relevant(job.title, term, title_re):
                     seen.add(job.external_id)
                     yield job
 

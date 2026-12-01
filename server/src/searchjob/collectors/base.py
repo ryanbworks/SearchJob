@@ -37,4 +37,6 @@ class Collector(Protocol):
 
     source: str
 
-    def fetch(self, term: str) -> Iterator[JobPosting]: ...
+    def fetch(self, term: str, *, remote_only: bool = False) -> Iterator[JobPosting]:
+        """Vagas para ``term``; com ``remote_only``, só as remotas (home office)."""
+        ...

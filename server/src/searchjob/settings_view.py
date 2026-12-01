@@ -98,6 +98,7 @@ def build_config_view(settings: Settings, db: Database, llm: LLMClient) -> dict[
         },
         "search": {
             "terms": settings.search_terms,
+            "remote_only_terms": settings.remote_only_terms,
             "preferred_states": settings.preferred_states,
             "preferred_cities": settings.preferred_cities,
             "max_pages_per_term": settings.max_pages_per_term,

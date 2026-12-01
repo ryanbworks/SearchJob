@@ -69,9 +69,22 @@ def new_stats() -> dict[str, Any]:
             "errors": []}
 
 
-def store_job(db: Database, settings: Settings, job: JobPosting, stats: dict[str, Any]) -> None:
-    """Aplica localização, exclusões e enriquecimento e salva. Usado por todas as fontes."""
+def store_job(
+    db: Database,
+    settings: Settings,
+    job: JobPosting,
+    stats: dict[str, Any],
+    *,
+    remote_only: bool = False,
+) -> None:
+    """Aplica localização, exclusões e enriquecimento e salva. Usado por todas as fontes.
+
+    ``remote_only``: a vaga veio de um termo "só home office" e precisa ser remota.
+    """
     stats["found"] += 1
+    if remote_only and not job.is_remote:
+        stats["filtered"] += 1
+        return
     if not passes_location(job, settings.preferred_states, settings.preferred_cities):
         stats["filtered"] += 1
         return
@@ -94,11 +107,13 @@ def collect(
 ) -> dict[str, Any]:
     collectors = collectors if collectors is not None else build_collectors(settings)
     stats = stats if stats is not None else new_stats()
+    terms = [(t, False) for t in settings.search_terms]
+    terms += [(t, True) for t in settings.remote_only_terms]
     for collector in collectors:
-        for term in settings.search_terms:
+        for term, remote_only in terms:
             try:
-                for job in collector.fetch(term):
-                    store_job(db, settings, job, stats)
+                for job in collector.fetch(term, remote_only=remote_only):
+                    store_job(db, settings, job, stats, remote_only=remote_only)
             except httpx.HTTPError as exc:
                 msg = f"{collector.source} / '{term}': {exc}"
                 log.warning("Falha na coleta: %s", msg)

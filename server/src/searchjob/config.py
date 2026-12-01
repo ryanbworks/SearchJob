@@ -25,6 +25,9 @@ class Settings(BaseSettings):
         "analista de suporte",
         "tecnico de informatica",
     ]
+    # Termos buscados SÓ em vagas remotas (ex.: call center home office). Vagas presenciais ou
+    # híbridas encontradas por eles são descartadas, mesmo nas cidades preferidas.
+    remote_only_terms: list[str] = []
     # Filtro opcional por UF/estado (ex.: ["São Paulo", "SP"]). Vagas remotas sempre passam.
     preferred_states: list[str] = []
     # Filtro opcional por cidade, no formato "Cidade - UF" (ex.: ["Recife - PE"]). Com cidades
